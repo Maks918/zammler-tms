@@ -52,4 +52,40 @@ public class OrderController {
     public OrderDetails get(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
         return orderService.get(user, id);
     }
+
+    @PostMapping("/{id}/assign")
+    public OrderDetails assign(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                               @RequestBody OrderActionRequest.Assign body) {
+        return orderService.assign(user, id, body);
+    }
+
+    @PostMapping("/{id}/unassign")
+    public OrderDetails unassign(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                                 @RequestBody OrderActionRequest.Plain body) {
+        return orderService.unassign(user, id, body);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderDetails cancel(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                               @RequestBody OrderActionRequest.Cancel body) {
+        return orderService.cancel(user, id, body);
+    }
+
+    @PostMapping("/{id}/retry")
+    public OrderDetails retry(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                              @RequestBody OrderActionRequest.Retry body) {
+        return orderService.retry(user, id, body);
+    }
+
+    @PostMapping("/{id}/return")
+    public OrderDetails startReturn(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                                    @RequestBody OrderActionRequest.Plain body) {
+        return orderService.startReturn(user, id, body);
+    }
+
+    @PostMapping("/{id}/reset-code-attempts")
+    public OrderDetails resetCodeAttempts(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                                          @RequestBody OrderActionRequest.Plain body) {
+        return orderService.resetCodeAttempts(user, id, body);
+    }
 }

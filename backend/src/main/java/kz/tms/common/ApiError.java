@@ -7,6 +7,10 @@ import java.util.List;
 /** Body of every error response. */
 public record ApiError(String code, String message, List<FieldError> fieldErrors) {
 
+    /** The order was changed after the user had opened it. */
+    public static final ApiError ORDER_CHANGED =
+            new ApiError("ORDER_CHANGED", "Заказ изменился, обновите страницу");
+
     public record FieldError(String field, String message) {
     }
 

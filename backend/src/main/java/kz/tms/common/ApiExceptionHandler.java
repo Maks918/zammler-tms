@@ -29,8 +29,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handle(ObjectOptimisticLockingFailureException e) {
-        return response(HttpStatus.CONFLICT, new HttpHeaders(),
-                new ApiError("ORDER_CHANGED", "Заказ изменился, обновите страницу"));
+        return response(HttpStatus.CONFLICT, new HttpHeaders(), ApiError.ORDER_CHANGED);
     }
 
     /** Spring Security answers these itself, see SecurityConfig. */
