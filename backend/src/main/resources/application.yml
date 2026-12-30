@@ -16,6 +16,8 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+      # pass LocalTime to the driver as is; otherwise the delivery window is shifted to UTC
+      hibernate.type.java_time_use_direct_jdbc: true
 
 springdoc:
   api-docs:

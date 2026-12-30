@@ -162,9 +162,9 @@ PostgreSQL, схема создаётся миграциями Flyway.
 | changed\_at | timestamptz |  |
 | reason | varchar(50) | код причины для отмены и неудачной доставки |
 | comment | varchar(1000) |  |
-| courier\_id | bigint | курьер на момент перехода |
+| courier\_id | bigint FK → users | курьер на момент перехода |
 
-Связи: клиент имеет много пользователей и много заказов; курьер (users с ролью COURIER) имеет много заказов; заказ имеет много записей истории. Индексы: orders(status, delivery\_date), orders(courier\_id, status), orders(client\_id), orders(tracking\_token).
+Связи: клиент имеет много пользователей и много заказов; курьер (users с ролью COURIER) имеет много заказов; заказ имеет много записей истории. Индексы: orders(status, delivery\_date), orders(courier\_id, status), orders(client\_id), orders(tracking\_token) (его создаёт ограничение уникальности), order\_status\_history(order\_id).
 
 Отдельной таблицы курьеров в MVP нет: курьер это пользователь с ролью COURIER. Профиль курьера (транспорт, смены, зона) добавится вместе с автоназначением.
 
