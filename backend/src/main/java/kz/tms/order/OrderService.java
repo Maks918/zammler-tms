@@ -23,10 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** Everything that creates or changes an order. Rights and rules are checked here, not in the UI. */
 @Service
@@ -34,9 +39,15 @@ public class OrderService {
 
     /** After this many failed attempts the order can only be returned. */
     static final int MAX_DELIVERY_ATTEMPTS = 3;
+    /** After this many wrong codes delivery is locked until a dispatcher resets the counter. */
+    static final int MAX_CODE_ATTEMPTS = 5;
     /** History reason of a row that does not change the status. */
     static final String CODE_ATTEMPTS_RESET = "CODE_ATTEMPTS_RESET";
     private static final int MAX_COMMENT = 1000;
+    private static final Pattern DELIVERY_CODE = Pattern.compile("[0-9]{4}");
+    /** Statuses in which the courier still has something to do. */
+    private static final Set<OrderStatus> COURIER_UNFINISHED =
+            EnumSet.of(OrderStatus.ASSIGNED, OrderStatus.PICKED_UP, OrderStatus.RETURNING);
 
     private final OrderRepository orders;
     private final OrderStatusHistoryRepository history;
@@ -106,7 +117,8 @@ public class OrderService {
         failIfAny(errors);
 
         order.setCourier(courier);
-        return changeStatus(actor, order, OrderStatus.ASSIGNED, courier, null, null);
+        changeStatus(actor, order, OrderStatus.ASSIGNED, courier, null, null);
+        return details(order);
     }
 
     @Transactional
@@ -115,7 +127,8 @@ public class OrderService {
         Order order = findForAction(actor, id, request.version(), OrderStatus.ASSIGNED);
         User removed = order.getCourier();
         order.setCourier(null);
-        return changeStatus(actor, order, OrderStatus.CREATED, removed, null, null);
+        changeStatus(actor, order, OrderStatus.CREATED, removed, null, null);
+        return details(order);
     }
 
     /** A client may cancel only until a courier is assigned, a dispatcher until the order is picked up. */
@@ -127,19 +140,14 @@ public class OrderService {
                 : findForAction(actor, id, request.version(), OrderStatus.CREATED, OrderStatus.ASSIGNED);
 
         List<FieldError> errors = new ArrayList<>();
-        String comment = request.comment() == null || request.comment().isBlank() ? null : request.comment().strip();
         if (request.reason() == null) {
             errors.add(new FieldError("reason", "Укажите причину отмены"));
         }
-        if (request.reason() == CancelReason.OTHER && comment == null) {
-            errors.add(new FieldError("comment", "Опишите причину в комментарии"));
-        }
-        if (comment != null && comment.codePointCount(0, comment.length()) > MAX_COMMENT) {
-            errors.add(new FieldError("comment", "Не больше %d символов".formatted(MAX_COMMENT)));
-        }
+        String comment = comment(request.comment(), request.reason() == CancelReason.OTHER, errors);
         failIfAny(errors);
 
-        return changeStatus(actor, order, OrderStatus.CANCELLED, order.getCourier(), request.reason().name(), comment);
+        changeStatus(actor, order, OrderStatus.CANCELLED, order.getCourier(), request.reason().name(), comment);
+        return details(order);
     }
 
     /** One more delivery attempt. The window and the counter of wrong codes stay as they are. */
@@ -162,7 +170,8 @@ public class OrderService {
 
         order.setCourier(courier);
         order.setDeliveryDate(request.deliveryDate());
-        return changeStatus(actor, order, OrderStatus.ASSIGNED, courier, null, null);
+        changeStatus(actor, order, OrderStatus.ASSIGNED, courier, null, null);
+        return details(order);
     }
 
     /** The courier who has the order takes it back to the sender. */
@@ -170,7 +179,8 @@ public class OrderService {
     public OrderDetails startReturn(AuthUser actor, Long id, OrderActionRequest.Plain request) {
         requireDispatcher(actor);
         Order order = findForAction(actor, id, request.version(), OrderStatus.DELIVERY_FAILED);
-        return changeStatus(actor, order, OrderStatus.RETURNING, order.getCourier(), null, null);
+        changeStatus(actor, order, OrderStatus.RETURNING, order.getCourier(), null, null);
+        return details(order);
     }
 
     /** The status stays the same, but history shows who unlocked the code and when. */
@@ -179,12 +189,89 @@ public class OrderService {
         requireDispatcher(actor);
         Order order = findForAction(actor, id, request.version(), OrderStatus.PICKED_UP);
         order.setCodeAttempts(0);
-        return changeStatus(actor, order, OrderStatus.PICKED_UP, order.getCourier(), CODE_ATTEMPTS_RESET, null);
+        changeStatus(actor, order, OrderStatus.PICKED_UP, order.getCourier(), CODE_ATTEMPTS_RESET, null);
+        return details(order);
     }
 
-    /** Finds an order the actor may see and checks that it is unchanged and in one of the given statuses. */
+    /** For today also shows unfinished orders of earlier days: otherwise nobody would close them. */
+    @Transactional(readOnly = true)
+    public List<CourierOrder> listForCourier(AuthUser actor, LocalDate date) {
+        requireCourier(actor);
+        LocalDate today = AlmatyTime.today(clock);
+        LocalDate shown = date == null ? today : date;
+        return orders.findForCourier(actor.id(), shown, shown.equals(today), COURIER_UNFINISHED).stream()
+                .map(CourierOrder::of)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CourierOrder getForCourier(AuthUser actor, Long id) {
+        requireCourier(actor);
+        return CourierOrder.of(findVisible(actor, id));
+    }
+
+    @Transactional
+    public CourierOrder pickup(AuthUser actor, Long id, OrderActionRequest.Plain request) {
+        requireCourier(actor);
+        Order order = findForAction(actor, id, request.version(), OrderStatus.ASSIGNED);
+        changeStatus(actor, order, OrderStatus.PICKED_UP, order.getCourier(), null, null);
+        return CourierOrder.of(order);
+    }
+
+    /** A wrong code fails the request, but the transaction is committed: the attempt must be counted. */
+    @Transactional(noRollbackFor = WrongCodeException.class)
+    public CourierOrder deliver(AuthUser actor, Long id, OrderActionRequest.Deliver request) {
+        requireCourier(actor);
+        Order order = visible(actor, orders.findByIdForUpdate(id));
+        checkAction(order, request.version(), OrderStatus.PICKED_UP);
+        if (order.getCodeAttempts() >= MAX_CODE_ATTEMPTS) {
+            throw WrongCodeException.locked();
+        }
+        String code = request.code() == null ? "" : request.code().strip();
+        if (!DELIVERY_CODE.matcher(code).matches()) {
+            throw ApiException.invalidField("code", "Введите 4 цифры кода");
+        }
+        if (!code.equals(order.getDeliveryCode())) {
+            orders.incrementCodeAttempts(id);
+            int left = MAX_CODE_ATTEMPTS - order.getCodeAttempts() - 1;
+            throw left > 0 ? WrongCodeException.attemptsLeft(left) : WrongCodeException.locked();
+        }
+        changeStatus(actor, order, OrderStatus.DELIVERED, order.getCourier(), null, null);
+        return CourierOrder.of(order);
+    }
+
+    @Transactional
+    public CourierOrder fail(AuthUser actor, Long id, OrderActionRequest.Fail request) {
+        requireCourier(actor);
+        Order order = findForAction(actor, id, request.version(), OrderStatus.PICKED_UP);
+        List<FieldError> errors = new ArrayList<>();
+        if (request.reason() == null) {
+            errors.add(new FieldError("reason", "Укажите причину"));
+        }
+        String comment = comment(request.comment(), request.reason() == FailReason.OTHER, errors);
+        failIfAny(errors);
+
+        order.setAttemptCount(order.getAttemptCount() + 1);
+        changeStatus(actor, order, OrderStatus.DELIVERY_FAILED, order.getCourier(), request.reason().name(), comment);
+        return CourierOrder.of(order);
+    }
+
+    @Transactional
+    public CourierOrder returned(AuthUser actor, Long id, OrderActionRequest.Plain request) {
+        requireCourier(actor);
+        Order order = findForAction(actor, id, request.version(), OrderStatus.RETURNING);
+        changeStatus(actor, order, OrderStatus.RETURNED, order.getCourier(), null, null);
+        return CourierOrder.of(order);
+    }
+
     private Order findForAction(AuthUser actor, Long id, Integer version, OrderStatus... allowed) {
         Order order = findVisible(actor, id);
+        checkAction(order, version, allowed);
+        return order;
+    }
+
+    /** The order must be the one the user saw and be in one of the given statuses. */
+    private static void checkAction(Order order, Integer version, OrderStatus... allowed) {
         if (version == null) {
             throw ApiException.invalidField("version", "Не указана версия заказа");
         }
@@ -195,21 +282,22 @@ public class OrderService {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_TRANSITION",
                     "Действие недоступно: заказ в статусе «%s»".formatted(order.getStatus().label()));
         }
-        return order;
     }
 
     /** Saves the order and the history row. `courier` is the one the transition is about. */
-    private OrderDetails changeStatus(AuthUser actor, Order order, OrderStatus to, User courier,
-                                      String reason, String comment) {
+    private void changeStatus(AuthUser actor, Order order, OrderStatus to, User courier,
+                              String reason, String comment) {
         OrderStatus from = order.getStatus();
         Instant now = now();
         order.setStatus(to);
         order.setUpdatedAt(now);
+        if (to == OrderStatus.DELIVERED) {
+            order.setDeliveredAt(now);
+        }
         // Flush now: a parallel change fails here, and the answer contains the new version
         orders.saveAndFlush(order);
         history.save(new OrderStatusHistory(order, from, to, users.getReferenceById(actor.id()), now,
                 reason, comment, courier));
-        return details(order);
     }
 
     private User activeCourier(Long courierId, List<FieldError> errors) {
@@ -222,11 +310,19 @@ public class OrderService {
         return courier;
     }
 
-    /** Someone else's order is "not found": a client must not learn that it exists. */
     private Order findVisible(AuthUser actor, Long id) {
-        return orders.findById(id)
-                .filter(order -> actor.role() == Role.DISPATCHER
-                        || order.getClient().getId().equals(actor.clientId()))
+        return visible(actor, orders.findById(id));
+    }
+
+    /** Someone else's order is "not found": the user must not learn that it exists. */
+    private static Order visible(AuthUser actor, Optional<Order> found) {
+        return found
+                .filter(order -> switch (actor.role()) {
+                    case DISPATCHER -> true;
+                    case CLIENT -> order.getClient().getId().equals(actor.clientId());
+                    case COURIER -> order.getCourier() != null && order.getCourier().getId().equals(actor.id());
+                    case ADMIN -> false;
+                })
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                         new ApiError("NOT_FOUND", "Заказ не найден")));
     }
@@ -240,6 +336,20 @@ public class OrderService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
+    private static String comment(String value, boolean required, List<FieldError> errors) {
+        if (value == null || value.isBlank()) {
+            if (required) {
+                errors.add(new FieldError("comment", "Опишите причину в комментарии"));
+            }
+            return null;
+        }
+        String comment = value.strip();
+        if (comment.codePointCount(0, comment.length()) > MAX_COMMENT) {
+            errors.add(new FieldError("comment", "Не больше %d символов".formatted(MAX_COMMENT)));
+        }
+        return comment;
+    }
+
     private static void failIfAny(List<FieldError> errors) {
         if (!errors.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiError.validation(errors));
@@ -249,6 +359,12 @@ public class OrderService {
     private static void requireClientOrDispatcher(AuthUser actor) {
         if (actor.role() != Role.CLIENT && actor.role() != Role.DISPATCHER) {
             throw new AccessDeniedException("Only a client or a dispatcher works with this section");
+        }
+    }
+
+    private static void requireCourier(AuthUser actor) {
+        if (actor.role() != Role.COURIER) {
+            throw new AccessDeniedException("Only a courier may do this");
         }
     }
 

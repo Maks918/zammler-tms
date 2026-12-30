@@ -334,19 +334,6 @@ class DispatcherActionsTest extends OrderApiTestBase {
 
     // --- helpers
 
-    private JsonNode orderIn(OrderStatus status) throws Exception {
-        return orderIn(status, "attempt_count = 1");
-    }
-
-    /** Puts an order of SHOP1 straight into the status: courier actions are not a part of this test. */
-    private JsonNode orderIn(OrderStatus status, String extra) throws Exception {
-        JsonNode created = create(SHOP1, form());
-        boolean hasCourier = status != CREATED && status != CANCELLED;
-        jdbc.update("update orders set status = ?, courier_id = ?, " + extra + " where id = ?",
-                status.name(), hasCourier ? userId(COURIER) : null, created.get("id").asLong());
-        return card(DISPATCHER, created);
-    }
-
     private ResultActions act(String who, String action, JsonNode order) throws Exception {
         return send(who, path(action, order), body(action, order));
     }
@@ -396,23 +383,5 @@ class DispatcherActionsTest extends OrderApiTestBase {
         jdbc.execute("select pg_stat_clear_snapshot()");
         return jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
                 + " and query like 'update orders%'", Integer.class);
-    }
-
-    private static String text(JsonNode node, String field) {
-        return node.get(field).isNull() ? null : node.get(field).asText();
-    }
-
-    private static void expectOrderChanged(ResultActions result) throws Exception {
-        result.andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("ORDER_CHANGED"))
-                .andExpect(jsonPath("$.message").value("Заказ изменился, обновите страницу"));
-    }
-
-    private static void expectFieldError(ResultActions result, String field, String message) throws Exception {
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
-                .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
-                .andExpect(jsonPath("$.fieldErrors[0].message").value(message));
     }
 }

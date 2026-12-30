@@ -8,7 +8,7 @@ public final class OrderActionRequest {
     private OrderActionRequest() {
     }
 
-    /** For actions without parameters: unassign, return, reset-code-attempts. */
+    /** For actions without parameters: unassign, return, reset-code-attempts, pickup, returned. */
     public record Plain(Integer version) {
     }
 
@@ -20,5 +20,13 @@ public final class OrderActionRequest {
     }
 
     public record Retry(Integer version, Long courierId, LocalDate deliveryDate) {
+    }
+
+    /** `code` is what the recipient told the courier. */
+    public record Deliver(Integer version, String code) {
+    }
+
+    /** The comment is required for reason OTHER. */
+    public record Fail(Integer version, FailReason reason, String comment) {
     }
 }

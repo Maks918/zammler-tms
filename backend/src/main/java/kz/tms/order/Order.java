@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import kz.tms.client.Client;
 import kz.tms.user.User;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -21,7 +22,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 
+/**
+ * Only changed columns are written: codeAttempts may grow without a new version (see OrderRepository),
+ * and a parallel action must not overwrite it with the old value.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "orders")
 public class Order {
 

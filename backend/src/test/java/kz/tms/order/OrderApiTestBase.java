@@ -31,8 +31,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Order API tests: demo accounts, no orders at the start of each test, fixed time. */
@@ -172,6 +174,37 @@ abstract class OrderApiTestBase {
 
     JsonNode read(ResultActions result) throws Exception {
         return json.readTree(result.andReturn().getResponse().getContentAsByteArray());
+    }
+
+    JsonNode orderIn(OrderStatus status) throws Exception {
+        return orderIn(status, "attempt_count = 1");
+    }
+
+    /** Puts an order of SHOP1 straight into the status, past the usual way there. */
+    JsonNode orderIn(OrderStatus status, String extra) throws Exception {
+        JsonNode created = create(SHOP1, form());
+        boolean hasCourier = status != OrderStatus.CREATED && status != OrderStatus.CANCELLED;
+        jdbc.update("update orders set status = ?, courier_id = ?, " + extra + " where id = ?",
+                status.name(), hasCourier ? userId(COURIER) : null, created.get("id").asLong());
+        return card(DISPATCHER, created);
+    }
+
+    static String text(JsonNode node, String field) {
+        return node.get(field).isNull() ? null : node.get(field).asText();
+    }
+
+    static void expectOrderChanged(ResultActions result) throws Exception {
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_CHANGED"))
+                .andExpect(jsonPath("$.message").value("Заказ изменился, обновите страницу"));
+    }
+
+    static void expectFieldError(ResultActions result, String field, String message) throws Exception {
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
+                .andExpect(jsonPath("$.fieldErrors[0].message").value(message));
     }
 
     private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request, Object body)
