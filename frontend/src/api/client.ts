@@ -41,6 +41,10 @@ export function apiPost<T = void>(path: string, body?: unknown, options?: Reques
   return request<T>('POST', path, body, options)
 }
 
+export function apiPut<T = void>(path: string, body: unknown, options?: RequestOptions): Promise<T> {
+  return request<T>('PUT', path, body, options)
+}
+
 /** The only place that calls fetch. */
 async function request<T>(
   method: string,

@@ -2,11 +2,7 @@ package kz.tms.order;
 
 import kz.tms.client.Client;
 import kz.tms.common.AlmatyTime;
-import kz.tms.common.ApiError;
 import kz.tms.common.ApiError.FieldError;
-import kz.tms.common.ApiException;
-import kz.tms.common.PhoneNormalizer;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,6 +12,11 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import static kz.tms.common.FormChecks.failIfAny;
+import static kz.tms.common.FormChecks.optional;
+import static kz.tms.common.FormChecks.phone;
+import static kz.tms.common.FormChecks.required;
 
 /** Rules for a new order from docs/requirements.md §8. Lengths are the column sizes from §6. */
 @Component
@@ -64,42 +65,8 @@ class NewOrderValidator {
         order.setWindowTo(request.windowTo());
         order.setWeightKg(weight(request.weightKg(), errors));
 
-        if (!errors.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiError.validation(errors));
-        }
+        failIfAny(errors);
         return order;
-    }
-
-    private static String required(String field, String value, int maxLength, String message, List<FieldError> errors) {
-        if (value == null || value.isBlank()) {
-            errors.add(new FieldError(field, message));
-            return null;
-        }
-        return optional(field, value, maxLength, errors);
-    }
-
-    private static String optional(String field, String value, int maxLength, List<FieldError> errors) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String text = value.strip();
-        // Characters, not UTF-16 units: this is how PostgreSQL counts varchar(n)
-        if (text.codePointCount(0, text.length()) > maxLength) {
-            errors.add(new FieldError(field, "Не больше %d символов".formatted(maxLength)));
-        }
-        return text;
-    }
-
-    private static String phone(String field, String value, String message, List<FieldError> errors) {
-        if (value == null || value.isBlank()) {
-            errors.add(new FieldError(field, message));
-            return null;
-        }
-        var phone = PhoneNormalizer.normalize(value);
-        if (phone.isEmpty()) {
-            errors.add(new FieldError(field, "Телефон в формате +7 и 10 цифр, например +7 777 123 45 67"));
-        }
-        return phone.orElse(null);
     }
 
     private LocalDate deliveryDate(LocalDate date, List<FieldError> errors) {

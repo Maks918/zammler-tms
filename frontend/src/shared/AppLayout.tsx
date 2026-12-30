@@ -10,6 +10,10 @@ import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 
 /** Sections of roles that have more than one. */
 const NAV: Partial<Record<Role, { to: string; label: string }[]>> = {
+  ADMIN: [
+    { to: '/admin/users', label: 'Пользователи' },
+    { to: '/admin/clients', label: 'Клиенты' },
+  ],
   DISPATCHER: [
     { to: '/dispatcher/board', label: 'Заказы' },
     { to: '/dispatcher/couriers', label: 'Курьеры' },

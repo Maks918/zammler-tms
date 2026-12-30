@@ -4,6 +4,7 @@ import { HOME, useAuth } from './auth/authContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { RequireRole } from './auth/RequireRole'
+import { ClientsPage } from './features/admin/ClientsPage'
 import { UsersPage } from './features/admin/UsersPage'
 import { ClientNewOrderPage } from './features/client/ClientNewOrderPage'
 import { ClientOrderPage } from './features/client/ClientOrderPage'
@@ -58,6 +59,7 @@ function StaffRoutes() {
       </Route>
       <Route element={<RequireRole role="ADMIN" />}>
         <Route path="/admin/users" element={<UsersPage />} />
+        <Route path="/admin/clients" element={<ClientsPage />} />
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

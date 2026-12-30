@@ -1,5 +1,6 @@
 import type { CreateOrderRequest } from '../../api/orders'
 import { today } from '../format'
+import { maxLength, phone, required } from '../rules'
 
 /**
  * Same rules and messages as NewOrderValidator, DeliveryWindow and PhoneNormalizer on the server.
@@ -8,22 +9,6 @@ import { today } from '../format'
 
 const DAY_START = '09:00'
 const DAY_END = '21:00'
-
-const required = (message: string, max: number) => (value: string) =>
-  value.trim() ? maxLength(max)(value) : message
-
-/** Characters are counted like on the server, not as UTF-16 units. */
-export const maxLength = (max: number) => (value: string) =>
-  [...value.trim()].length > max ? `Не больше ${max} символов` : null
-
-const phone = (message: string) => (value: string) => {
-  if (!value.trim()) {
-    return message
-  }
-  return /^(\+7|7|8)[0-9]{10}$/.test(value.replace(/[\s()-]/g, ''))
-    ? null
-    : 'Телефон в формате +7 и 10 цифр, например +7 777 123 45 67'
-}
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 

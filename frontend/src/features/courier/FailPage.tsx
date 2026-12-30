@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 
 import { type CourierOrder, type FailReason, useCourierAction } from '../../api/courier'
 import { toFormErrors } from '../../api/formErrors'
-import { maxLength } from '../../shared/orders/orderRules'
+import { maxLength } from '../../shared/rules'
 import { FAIL_REASON } from '../../shared/reasons'
 import { ActionBar, CourierScreen, useListLink } from './CourierScreen'
 import { NotInTransit } from './NotInTransit'

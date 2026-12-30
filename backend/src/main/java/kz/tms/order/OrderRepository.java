@@ -59,6 +59,23 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             """)
     List<CourierStatusCount> countByCourierAndStatus(LocalDate date);
 
+    long countByCourierIdAndStatusIn(Long courierId, Collection<OrderStatus> statuses);
+
+    /** Couriers without such orders are not in the list. */
+    @Query("""
+            select o.courier.id as courierId, count(o) as total
+            from Order o
+            where o.courier is not null and o.status in :statuses
+            group by o.courier.id
+            """)
+    List<CourierCount> countByCourier(Collection<OrderStatus> statuses);
+
+    interface CourierCount {
+        Long getCourierId();
+
+        long getTotal();
+    }
+
     interface CourierStatusCount {
         Long getCourierId();
 

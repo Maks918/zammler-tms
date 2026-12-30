@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 import java.time.Clock;
@@ -168,10 +169,17 @@ abstract class OrderApiTestBase {
         return mvc.perform(withCsrf(post(path), body).session(session(email)));
     }
 
+    ResultActions put(String email, String path, Map<String, Object> body) throws Exception {
+        return mvc.perform(withCsrf(MockMvcRequestBuilders.put(path), body).session(session(email)));
+    }
+
+    ResultActions login(String email, String password) throws Exception {
+        return mvc.perform(withCsrf(post("/api/auth/login"), Map.of("email", email, "password", password)));
+    }
+
     MockHttpSession session(String email) throws Exception {
         if (!SESSIONS.containsKey(email)) {
-            var login = mvc.perform(withCsrf(post("/api/auth/login"), Map.of("email", email, "password", "demo123")))
-                    .andExpect(status().isOk()).andReturn();
+            var login = login(email, "demo123").andExpect(status().isOk()).andReturn();
             SESSIONS.put(email, (MockHttpSession) login.getRequest().getSession());
         }
         return SESSIONS.get(email);

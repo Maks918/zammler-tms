@@ -17,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 @Constraint(validatedBy = ValidPassword.Validator.class)
 public @interface ValidPassword {
 
-    String message() default "Пароль должен быть от 6 до 72 символов (русская буква считается за две)";
+    String MESSAGE = "Пароль должен быть от 6 до 72 символов (русская буква считается за две)";
+
+    String message() default MESSAGE;
 
     Class<?>[] groups() default {};
 
@@ -27,6 +29,10 @@ public @interface ValidPassword {
 
         @Override
         public boolean isValid(String value, ConstraintValidatorContext context) {
+            return isValid(value);
+        }
+
+        public static boolean isValid(String value) {
             return value != null && !value.isBlank() && value.length() >= 6
                     && value.getBytes(StandardCharsets.UTF_8).length <= 72;
         }

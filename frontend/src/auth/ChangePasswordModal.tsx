@@ -5,12 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 
 import { changePassword } from '../api/auth'
 import { toFormErrors } from '../api/formErrors'
-
-/** Same rule as ValidPassword on the server: at least 6 characters, at most 72 bytes. */
-function checkNewPassword(value: string) {
-  const ok = value.trim() && value.length >= 6 && new TextEncoder().encode(value).length <= 72
-  return ok ? null : 'Пароль должен быть от 6 до 72 символов (русская буква считается за две)'
-}
+import { checkNewPassword } from '../shared/rules'
 
 const toggleProps = { 'aria-label': 'Показать или скрыть пароль' }
 

@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications'
 import { toFormErrors } from '../../api/formErrors'
 import { type CancelReason, isConflict, type OrderDetails, useOrderAction } from '../../api/orders'
 import { CANCEL_REASON } from '../reasons'
-import { maxLength } from './orderRules'
+import { maxLength } from '../rules'
 
 interface Props {
   order: OrderDetails
