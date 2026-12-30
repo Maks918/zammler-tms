@@ -17,13 +17,19 @@ class ScenarioTest extends OrderApiTestBase {
     @Test
     void baseScenario() throws Exception {
         JsonNode order = create(SHOP1, form());
+        assertThat(track(order).get("status").asText()).isEqualTo("CREATED");
         mvc.perform(get("/api/orders?status=CREATED").session(session(DISPATCHER)))
                 .andExpect(jsonPath("$.items[0].number").value(order.get("number").asText()));
         dispatcher(order, "assign", Map.of("courierId", userId(COURIER)));
         mvc.perform(get("/api/courier/orders").session(session(COURIER)))
                 .andExpect(jsonPath("$[0].number").value(order.get("number").asText()));
         courier(COURIER, order, "pickup", Map.of());
-        courier(COURIER, order, "deliver", Map.of("code", order.get("deliveryCode").asText()));
+        // The recipient opens the link and tells the courier the code from it
+        JsonNode onTheWay = track(order);
+        assertThat(onTheWay.get("status").asText()).isEqualTo("PICKED_UP");
+        assertThat(onTheWay.get("courierName").asText()).isEqualTo("Арман");
+        courier(COURIER, order, "deliver", Map.of("code", onTheWay.get("deliveryCode").asText()));
+        assertThat(track(order).get("status").asText()).isEqualTo("DELIVERED");
 
         for (String who : new String[]{SHOP1, DISPATCHER}) {
             JsonNode closed = card(who, order);

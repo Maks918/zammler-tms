@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecificationExecutor<Order> {
 
@@ -36,6 +37,8 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             order by o.deliveryDate, o.windowFrom, o.id
             """)
     List<Order> findForCourier(Long courierId, LocalDate date, boolean withOverdue, Collection<OrderStatus> unfinished);
+
+    Optional<Order> findByTrackingToken(UUID trackingToken);
 
     /** Holds the row until the end of the transaction, so parallel code guesses are checked one by one. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

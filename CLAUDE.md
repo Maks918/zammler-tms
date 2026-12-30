@@ -93,7 +93,7 @@ Allowed transitions (anything else -> 409 INVALID_TRANSITION):
   transaction that rolls it back). Response says how many attempts are left. At 5 wrong attempts
   delivery is blocked (409 CODE_LOCKED) until a dispatcher resets the counter.
 - **The courier never receives `delivery_code`** in any response. The client card and the tracking page
-  show it (tracking: only while status != DELIVERED).
+  show it (tracking: only in CREATED, ASSIGNED, PICKED_UP, DELIVERY_FAILED).
 - Optimistic locking: `orders.version` (`@Version`). Every action request body carries the `version`
   the user saw; mismatch -> 409 ORDER_CHANGED, message "Заказ изменился, обновите страницу".
 - Visibility: client sees only orders of its `client_id`; courier only orders where `courier_id` = self;

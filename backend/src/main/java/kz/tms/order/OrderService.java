@@ -193,6 +193,19 @@ public class OrderService {
         return details(order);
     }
 
+    /** Without an actor: whoever has the link may see the order. */
+    @Transactional(readOnly = true)
+    public TrackedOrder track(String token) {
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(token);
+        } catch (IllegalArgumentException e) {
+            throw notFound();
+        }
+        Order order = orders.findByTrackingToken(uuid).orElseThrow(OrderService::notFound);
+        return TrackedOrder.of(order, history.findByOrderIdOrderById(order.getId()));
+    }
+
     /** For today also shows unfinished orders of earlier days: otherwise nobody would close them. */
     @Transactional(readOnly = true)
     public List<CourierOrder> listForCourier(AuthUser actor, LocalDate date) {
@@ -323,8 +336,11 @@ public class OrderService {
                     case COURIER -> order.getCourier() != null && order.getCourier().getId().equals(actor.id());
                     case ADMIN -> false;
                 })
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
-                        new ApiError("NOT_FOUND", "Заказ не найден")));
+                .orElseThrow(OrderService::notFound);
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, new ApiError("NOT_FOUND", "Заказ не найден"));
     }
 
     private OrderDetails details(Order order) {

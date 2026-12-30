@@ -163,9 +163,9 @@ class AuthTest {
 
     @Test
     void trackingIsOpenWithoutLogin() throws Exception {
-        // The endpoint comes in a later step: 404, not 401
+        // No such order: 404, not 401
         expectError(mvc.perform(get("/api/track/00000000-0000-0000-0000-000000000000")),
-                404, "NOT_FOUND", "Не найдено");
+                404, "NOT_FOUND", "Заказ не найден");
     }
 
     @ParameterizedTest

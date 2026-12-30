@@ -155,6 +155,11 @@ abstract class OrderApiTestBase {
                 .andExpect(status().isOk()));
     }
 
+    /** What the recipient sees by the link, without login. */
+    JsonNode track(JsonNode order) throws Exception {
+        return read(mvc.perform(get("/api/track/" + order.get("trackingToken").asText())).andExpect(status().isOk()));
+    }
+
     ResultActions submit(String email, Map<String, Object> form) throws Exception {
         return send(email, "/api/orders", form);
     }
