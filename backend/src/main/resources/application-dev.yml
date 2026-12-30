@@ -1,0 +1,4 @@
+# Backend runs on the host, database runs in docker compose (published as 5433)
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/tms}

@@ -1,0 +1,21 @@
+# Backend
+target/
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# IDE, OS, logs
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
