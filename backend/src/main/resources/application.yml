@@ -2,6 +2,13 @@ server:
   port: 8081
   # nginx in front of the app passes Host and X-Forwarded-*
   forward-headers-strategy: framework
+  servlet:
+    session:
+      # a courier must not be logged out between two addresses
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:
@@ -24,3 +31,6 @@ springdoc:
     path: /api/docs
   swagger-ui:
     path: /api/swagger-ui
+    # sends X-XSRF-TOKEN from the XSRF-TOKEN cookie, so "Try it out" works for POST
+    csrf:
+      enabled: true
