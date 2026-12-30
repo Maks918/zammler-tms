@@ -1,11 +1,54 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 
-import { HealthPage } from './features/health/HealthPage'
+import { HOME, useAuth } from './auth/authContext'
+import { AuthProvider } from './auth/AuthProvider'
+import { LoginPage } from './auth/LoginPage'
+import { RequireRole } from './auth/RequireRole'
+import { UsersPage } from './features/admin/UsersPage'
+import { ClientOrdersPage } from './features/client/ClientOrdersPage'
+import { CourierOrdersPage } from './features/courier/CourierOrdersPage'
+import { BoardPage } from './features/dispatcher/BoardPage'
+import { TrackPage } from './features/track/TrackPage'
 
 export function App() {
   return (
     <Routes>
-      <Route path="*" element={<HealthPage />} />
+      {/* Outside AuthProvider: the recipient has no account */}
+      <Route path="/track/:token" element={<TrackPage />} />
+      <Route
+        path="*"
+        element={
+          <AuthProvider>
+            <StaffRoutes />
+          </AuthProvider>
+        }
+      />
     </Routes>
   )
+}
+
+function StaffRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireRole role="CLIENT" />}>
+        <Route path="/client/orders" element={<ClientOrdersPage />} />
+      </Route>
+      <Route element={<RequireRole role="DISPATCHER" />}>
+        <Route path="/dispatcher/board" element={<BoardPage />} />
+      </Route>
+      <Route element={<RequireRole role="COURIER" />}>
+        <Route path="/courier" element={<CourierOrdersPage />} />
+      </Route>
+      <Route element={<RequireRole role="ADMIN" />}>
+        <Route path="/admin/users" element={<UsersPage />} />
+      </Route>
+      <Route path="*" element={<HomeRedirect />} />
+    </Routes>
+  )
+}
+
+function HomeRedirect() {
+  const { user } = useAuth()
+  return <Navigate to={user ? HOME[user.role] : '/login'} replace />
 }
