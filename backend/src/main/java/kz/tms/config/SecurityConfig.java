@@ -52,7 +52,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/courier/**").hasRole("COURIER")
                         .requestMatchers("/api/orders/**").hasAnyRole("CLIENT", "DISPATCHER")
-                        .requestMatchers("/api/couriers").hasRole("DISPATCHER")
+                        .requestMatchers("/api/couriers", "/api/clients").hasRole("DISPATCHER")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)

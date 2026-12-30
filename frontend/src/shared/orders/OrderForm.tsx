@@ -4,20 +4,24 @@ import { useForm } from '@mantine/form'
 import { toFormErrors } from '../../api/formErrors'
 import { type CreateOrderRequest, type OrderDetails, useCreateOrder } from '../../api/orders'
 import { DateField } from '../DateField'
-import { today } from '../format'
+import type { ClientOption } from '../../api/directory'
+import { formatPhone, today } from '../format'
 import { orderRules, WINDOW_TIMES } from './orderRules'
 
 interface Props {
   /** Defaults from the client profile. */
-  sender: Pick<CreateOrderRequest, 'senderName' | 'senderPhone' | 'pickupAddress'>
+  sender?: Pick<CreateOrderRequest, 'senderName' | 'senderPhone' | 'pickupAddress'>
+  /** For a dispatcher, who chooses the client; the choice fills in the sender. */
+  clients?: ClientOption[]
   onCreated: (order: OrderDetails) => void
 }
 
-export function OrderForm({ sender, onCreated }: Props) {
+export function OrderForm({ sender, clients, onCreated }: Props) {
   const create = useCreateOrder()
   const form = useForm<CreateOrderRequest>({
     initialValues: {
-      ...sender,
+      ...(clients && { clientId: null }),
+      ...(sender ?? { senderName: '', senderPhone: '', pickupAddress: '' }),
       recipientName: '',
       recipientPhone: '',
       deliveryAddress: '',
@@ -28,7 +32,7 @@ export function OrderForm({ sender, onCreated }: Props) {
       weightKg: null,
       comment: '',
     },
-    validate: orderRules,
+    validate: { ...orderRules, clientId: (value) => (clients && !value ? 'Выберите клиента' : null) },
   })
 
   const submit = (values: CreateOrderRequest) =>
@@ -37,9 +41,38 @@ export function OrderForm({ sender, onCreated }: Props) {
       onError: (error) => form.setErrors(toFormErrors(error)),
     })
 
+  const chooseClient = (id: string | null) => {
+    const client = clients?.find((c) => String(c.id) === id)
+    if (client) {
+      form.setValues({
+        clientId: client.id,
+        senderName: client.name,
+        senderPhone: formatPhone(client.contactPhone ?? ''),
+        pickupAddress: client.defaultPickupAddress ?? '',
+      })
+      for (const field of ['clientId', 'senderName', 'senderPhone', 'pickupAddress']) {
+        form.clearFieldError(field)
+      }
+    }
+  }
+
   return (
     <form onSubmit={form.onSubmit(submit)} noValidate>
       <Stack>
+        {clients && (
+          <Select
+            label="Клиент"
+            withAsterisk
+            searchable
+            allowDeselect={false}
+            nothingFoundMessage="Не найдено"
+            placeholder="Выберите компанию"
+            data={clients.map((c) => ({ value: String(c.id), label: c.name }))}
+            value={form.values.clientId ? String(form.values.clientId) : null}
+            onChange={chooseClient}
+            error={form.errors.clientId}
+          />
+        )}
         <Fieldset legend="Откуда забрать">
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, sm: 2 }}>

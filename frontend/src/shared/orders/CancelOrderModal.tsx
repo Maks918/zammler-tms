@@ -2,9 +2,8 @@ import { Button, Modal, Radio, Stack, Textarea } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 
-import { ApiError } from '../../api/client'
 import { toFormErrors } from '../../api/formErrors'
-import { type CancelReason, type OrderDetails, useCancelOrder } from '../../api/orders'
+import { type CancelReason, isConflict, type OrderDetails, useOrderAction } from '../../api/orders'
 import { CANCEL_REASON } from '../reasons'
 import { maxLength } from './orderRules'
 
@@ -28,7 +27,7 @@ export function CancelOrderModal({ order, opened, onClose }: Props) {
 }
 
 function CancelForm({ order, onClose }: Omit<Props, 'opened'>) {
-  const cancel = useCancelOrder(order.id)
+  const cancel = useOrderAction(order, 'cancel')
   const form = useForm<{ reason: CancelReason | null; comment: string }>({
     initialValues: { reason: null, comment: '' },
     validate: {
@@ -40,7 +39,7 @@ function CancelForm({ order, onClose }: Omit<Props, 'opened'>) {
 
   const submit = form.onSubmit((values) =>
     cancel.mutate(
-      { ...values, version: order.version },
+      values,
       {
         onSuccess: () => {
           notifications.show({ color: 'green', message: `Заказ ${order.number} отменён` })
@@ -49,7 +48,7 @@ function CancelForm({ order, onClose }: Omit<Props, 'opened'>) {
         onError: (error) => {
           form.setErrors(toFormErrors(error))
           // The order has changed, the card behind the window is being reloaded
-          if (error instanceof ApiError && error.status === 409) {
+          if (isConflict(error)) {
             onClose()
           }
         },

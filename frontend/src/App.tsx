@@ -10,6 +10,9 @@ import { ClientOrderPage } from './features/client/ClientOrderPage'
 import { ClientOrdersPage } from './features/client/ClientOrdersPage'
 import { CourierOrdersPage } from './features/courier/CourierOrdersPage'
 import { BoardPage } from './features/dispatcher/BoardPage'
+import { CouriersPage } from './features/dispatcher/CouriersPage'
+import { DispatcherNewOrderPage } from './features/dispatcher/DispatcherNewOrderPage'
+import { DispatcherOrderPage } from './features/dispatcher/DispatcherOrderPage'
 import { TrackPage } from './features/track/TrackPage'
 
 export function App() {
@@ -40,6 +43,9 @@ function StaffRoutes() {
       </Route>
       <Route element={<RequireRole role="DISPATCHER" />}>
         <Route path="/dispatcher/board" element={<BoardPage />} />
+        <Route path="/dispatcher/orders/new" element={<DispatcherNewOrderPage />} />
+        <Route path="/dispatcher/orders/:id" element={<DispatcherOrderPage />} />
+        <Route path="/dispatcher/couriers" element={<CouriersPage />} />
       </Route>
       <Route element={<RequireRole role="COURIER" />}>
         <Route path="/courier" element={<CourierOrdersPage />} />

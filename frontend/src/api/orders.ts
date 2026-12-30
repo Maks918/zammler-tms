@@ -62,13 +62,16 @@ export interface Page<T> {
 export interface OrderFilter {
   status?: OrderStatus
   date?: string
+  clientId?: string
+  courierId?: string
   search?: string
   page?: number
+  size?: number
 }
 
 export interface CreateOrderRequest {
   /** Only for a dispatcher. */
-  clientId?: number
+  clientId?: number | null
   senderName: string
   senderPhone: string
   pickupAddress: string
@@ -85,16 +88,22 @@ export interface CreateOrderRequest {
 
 export type CancelReason = 'CLIENT_REQUEST' | 'WRONG_DATA' | 'DUPLICATE' | 'OTHER'
 
-export interface CancelRequest {
-  version: number
-  reason: CancelReason | null
-  comment: string
+/** Bodies of the actions, without `version`. The key is the last part of the path. */
+export interface OrderActions {
+  assign: { courierId: number | null }
+  unassign: object
+  cancel: { reason: CancelReason | null; comment: string }
+  retry: { courierId: number | null; deliveryDate: string | null }
+  return: object
+  'reset-code-attempts': object
 }
 
 const LIST = 'orders'
+export const COURIERS = 'couriers'
 const orderKey = (id: number | string) => ['order', String(id)]
 
-export function useOrders(filter: OrderFilter) {
+/** `refetchInterval` in milliseconds: for screens that are kept open. */
+export function useOrders(filter: OrderFilter, refetchInterval?: number) {
   const query = new URLSearchParams()
   for (const [name, value] of Object.entries(filter)) {
     if (value !== undefined && value !== '') {
@@ -106,6 +115,7 @@ export function useOrders(filter: OrderFilter) {
     queryFn: () => apiGet<Page<OrderListItem>>(`/api/orders?${query}`),
     // The table does not disappear while the next page or filter is loading
     placeholderData: keepPreviousData,
+    refetchInterval,
   })
 }
 
@@ -124,15 +134,18 @@ export function useCreateOrder() {
   })
 }
 
-export function useCancelOrder(id: number) {
+/** Sends the version the user sees; the server rejects the action if the order has changed since then. */
+export function useOrderAction<A extends keyof OrderActions>(order: OrderDetails, action: A) {
+  const { id, version } = order
   const queryClient = useQueryClient()
   const refresh = useRefreshOrder()
   return useMutation({
-    mutationFn: (body: CancelRequest) => apiPost<OrderDetails>(`/api/orders/${id}/cancel`, body),
+    mutationFn: (body: OrderActions[A]) =>
+      apiPost<OrderDetails>(`/api/orders/${id}/${action}`, { ...body, version }),
     onSuccess: refresh,
     onError: (error) => {
       // Someone else changed the order: show how it looks now
-      if (error instanceof ApiError && error.status === 409) {
+      if (isConflict(error)) {
         void queryClient.invalidateQueries({ queryKey: orderKey(id) })
         void queryClient.invalidateQueries({ queryKey: [LIST] })
       }
@@ -140,11 +153,15 @@ export function useCancelOrder(id: number) {
   })
 }
 
+/** ORDER_CHANGED, INVALID_TRANSITION and the like: the card on the screen is out of date. */
+export const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409
+
 /** The answer of an action is the new card, so there is no need to load it again. */
 function useRefreshOrder() {
   const queryClient = useQueryClient()
   return (order: OrderDetails) => {
     queryClient.setQueryData(orderKey(order.id), order)
     void queryClient.invalidateQueries({ queryKey: [LIST] })
+    void queryClient.invalidateQueries({ queryKey: [COURIERS] })
   }
 }

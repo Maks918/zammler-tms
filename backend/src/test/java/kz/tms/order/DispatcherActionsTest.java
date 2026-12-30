@@ -328,8 +328,22 @@ class DispatcherActionsTest extends OrderApiTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {SHOP1, COURIER, ADMIN})
-    void couriersAreOnlyForDispatcher(String who) throws Exception {
+    void couriersAndClientsAreOnlyForDispatcher(String who) throws Exception {
         mvc.perform(get("/api/couriers").session(session(who))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/clients").session(session(who))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void clientsWithDefaultsForNewOrder() throws Exception {
+        JsonNode all = read(mvc.perform(get("/api/clients").session(session(DISPATCHER))).andExpect(status().isOk()));
+
+        assertThat(all).extracting(c -> c.get("name").asText()).contains("Магазин Алма", "Цветы Медеу").isSorted();
+        assertThat(all).filteredOn(c -> c.get("name").asText().equals("Магазин Алма")).singleElement()
+                .isEqualTo(json.valueToTree(Map.of(
+                        "id", clientId("Магазин Алма").intValue(),
+                        "name", "Магазин Алма",
+                        "contactPhone", "+77000000001",
+                        "defaultPickupAddress", "Алматы, пр. Абая, 10")));
     }
 
     // --- helpers
