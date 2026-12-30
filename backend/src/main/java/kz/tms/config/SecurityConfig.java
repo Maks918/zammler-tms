@@ -51,6 +51,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/docs/**", "/api/swagger-ui/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/courier/**").hasRole("COURIER")
+                        .requestMatchers("/api/orders/**").hasAnyRole("CLIENT", "DISPATCHER")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
