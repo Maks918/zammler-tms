@@ -11,6 +11,9 @@ const ZONE = 'Asia/Almaty'
 /** Today in Almaty, YYYY-MM-DD. */
 export const today = () => dayjs().tz(ZONE).format('YYYY-MM-DD')
 
+/** A date some days later (or earlier, if negative), YYYY-MM-DD. */
+export const addDays = (date: string, days: number) => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
+
 /** 2026-12-31 -> 31.12.2026 */
 export const formatDate = (date: string) => date.split('-').reverse().join('.')
 

@@ -8,7 +8,10 @@ import { UsersPage } from './features/admin/UsersPage'
 import { ClientNewOrderPage } from './features/client/ClientNewOrderPage'
 import { ClientOrderPage } from './features/client/ClientOrderPage'
 import { ClientOrdersPage } from './features/client/ClientOrdersPage'
+import { CourierOrderPage } from './features/courier/CourierOrderPage'
 import { CourierOrdersPage } from './features/courier/CourierOrdersPage'
+import { DeliverPage } from './features/courier/DeliverPage'
+import { FailPage } from './features/courier/FailPage'
 import { BoardPage } from './features/dispatcher/BoardPage'
 import { CouriersPage } from './features/dispatcher/CouriersPage'
 import { DispatcherNewOrderPage } from './features/dispatcher/DispatcherNewOrderPage'
@@ -49,6 +52,9 @@ function StaffRoutes() {
       </Route>
       <Route element={<RequireRole role="COURIER" />}>
         <Route path="/courier" element={<CourierOrdersPage />} />
+        <Route path="/courier/orders/:id" element={<CourierOrderPage />} />
+        <Route path="/courier/orders/:id/deliver" element={<DeliverPage />} />
+        <Route path="/courier/orders/:id/fail" element={<FailPage />} />
       </Route>
       <Route element={<RequireRole role="ADMIN" />}>
         <Route path="/admin/users" element={<UsersPage />} />
