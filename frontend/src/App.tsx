@@ -5,6 +5,8 @@ import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { RequireRole } from './auth/RequireRole'
 import { UsersPage } from './features/admin/UsersPage'
+import { ClientNewOrderPage } from './features/client/ClientNewOrderPage'
+import { ClientOrderPage } from './features/client/ClientOrderPage'
 import { ClientOrdersPage } from './features/client/ClientOrdersPage'
 import { CourierOrdersPage } from './features/courier/CourierOrdersPage'
 import { BoardPage } from './features/dispatcher/BoardPage'
@@ -33,6 +35,8 @@ function StaffRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireRole role="CLIENT" />}>
         <Route path="/client/orders" element={<ClientOrdersPage />} />
+        <Route path="/client/orders/new" element={<ClientNewOrderPage />} />
+        <Route path="/client/orders/:id" element={<ClientOrderPage />} />
       </Route>
       <Route element={<RequireRole role="DISPATCHER" />}>
         <Route path="/dispatcher/board" element={<BoardPage />} />

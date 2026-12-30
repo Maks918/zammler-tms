@@ -30,6 +30,7 @@ import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -89,6 +90,16 @@ class AuthTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(meBody).isEqualTo(loginBody);
+    }
+
+    @Test
+    void clientGetsDefaultsForNewOrder() throws Exception {
+        login("shop1@tms.local", "demo123")
+                .andExpect(jsonPath("$.clientPickupAddress").value("Алматы, пр. Абая, 10"))
+                .andExpect(jsonPath("$.clientContactPhone").value("+77000000001"));
+        login("dispatcher@tms.local", "demo123")
+                .andExpect(jsonPath("$.clientPickupAddress").value(nullValue()))
+                .andExpect(jsonPath("$.clientContactPhone").value(nullValue()));
     }
 
     @Test

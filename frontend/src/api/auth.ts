@@ -7,9 +7,11 @@ export interface Me {
   email: string
   fullName: string
   role: Role
-  /** Filled only for role CLIENT. */
+  /** Client fields are filled only for role CLIENT. */
   clientId: number | null
   clientName: string | null
+  clientPickupAddress: string | null
+  clientContactPhone: string | null
 }
 
 export interface LoginRequest {
