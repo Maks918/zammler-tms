@@ -20,6 +20,8 @@ UI language is **Russian**. Code, identifiers, commits and this file are in Engl
   dates, notifications), TanStack Query, dayjs. No other UI kit, no CSS framework.
 - Runtime: `docker compose` with three services: `db` (postgres:16), `backend`, `frontend` (nginx
   serving the built SPA and proxying `/api` to the backend). Same origin, so no CORS.
+- Cloud (Render + Neon): one image from the root `Dockerfile`, Spring Boot serves the SPA from the jar
+  (`SpaConfig`), profiles `cloud,demo`, database only from `SPRING_DATASOURCE_*`. See README.
 
 ## Repo layout
 ```
@@ -41,6 +43,7 @@ frontend/           Vite React app
   src/shared/       status labels and colors (Russian), formatters (date/time/phone), layout
   Dockerfile, nginx.conf
 docker-compose.yml  db, backend, frontend; app at http://localhost:8080
+Dockerfile          cloud image only (SPA + API in one jar); docker compose does not use it
 docs/               requirements.md, ai-notes.md, screenshots/
 README.md           run instructions for a clean machine, test accounts
 .gitattributes      LF for sources and mvnw, CRLF for *.cmd / *.ps1

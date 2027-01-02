@@ -2,6 +2,14 @@
 
 Веб-сервис ведёт заказ на доставку по Алматы от заявки клиента до вручения получателю. У клиента, диспетчера, курьера и администратора свои экраны, а получатель следит за заказом по ссылке без входа и называет курьеру код вручения. Требования, статусы и правила описаны в [docs/requirements.md](docs/requirements.md).
 
+## Онлайн-версия
+
+Ссылка: <LIVE_URL>. Вход под любой тестовой учёткой из таблицы ниже, пароль demo123.
+
+Сервис на бесплатном тарифе: после 15 минут без запросов он засыпает, и первое открытие занимает около минуты.
+Демо-заказы созданы на дату первого запуска; чтобы пройти сценарий сегодня, создайте новый заказ под shop1@tms.local.
+Swagger: <LIVE_URL>/api/swagger-ui
+
 ## Что нужно на машине
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), он должен быть запущен
@@ -109,6 +117,51 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## Развёртывание в облаке
+
+Один Docker-образ из корневого `Dockerfile` отдаёт и интерфейс, и API. Сервис работает в [Render](https://render.com), база PostgreSQL в [Neon](https://neon.com). Локальному запуску этот образ не нужен.
+
+1. **База.** В Neon создайте проект: PostgreSQL 16, регион Frankfurt. В окне «Connect» выключите «Connection pooling» и возьмите оттуда хост, базу, пользователя и пароль. В прямом адресе нет `-pooler`; он нужен, потому что миграции Flyway используют блокировки, которые не работают через пул.
+2. **Сервис.** В Render создайте Web Service из этого репозитория: Language `Docker`, регион Frankfurt, Root Directory пустой, Dockerfile Path `./Dockerfile`, Health Check Path `/api/health`.
+3. **Переменные окружения** в Render:
+
+| Переменная | Значение |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `cloud,demo` |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<хост>/<база>?sslmode=require` |
+| `SPRING_DATASOURCE_USERNAME` | пользователь из Neon |
+| `SPRING_DATASOURCE_PASSWORD` | пароль из Neon |
+
+Строку Neon вида `postgresql://пользователь:пароль@хост/база` нельзя вставить как есть: адрес должен начинаться с `jdbc:postgresql://`, без логина и пароля внутри. `PORT` Render задаёт сам. Параметры JVM под 512 МБ уже заданы в образе, при необходимости их меняет переменная `JAVA_TOOL_OPTIONS`. Без переменных базы приложение не запустится.
+
+Сессии хранятся в памяти приложения: после засыпания или перезапуска нужно войти заново.
+
+**Обновить демо-данные.** Они создаются при старте и только в пустой базе. Чтобы вернуть их в исходное состояние с заказами на сегодня, выполните в Neon в «SQL Editor» (команда удаляет все данные):
+
+```sql
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public;
+```
+
+Затем в Render выберите «Manual Deploy» → «Restart service».
+
+**Проверить облачный образ на своей машине** с базой из docker compose:
+
+```powershell
+docker compose up -d db
+docker build -t tms-cloud .
+docker run --rm --name tms-cloud --memory 512m -p 8090:8090 `
+  --add-host "host.docker.internal:host-gateway" `
+  -e "PORT=8090" `
+  -e "SPRING_PROFILES_ACTIVE=cloud,demo" `
+  -e "SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5433/tms" `
+  -e "SPRING_DATASOURCE_USERNAME=tms" `
+  -e "SPRING_DATASOURCE_PASSWORD=tms" `
+  tms-cloud
+```
+
+Откройте http://localhost:8090 в Chrome или Firefox: Safari не сохраняет cookie с флагом `Secure` без HTTPS. Остановить: `Ctrl+C`.
 
 ## Частые проблемы
 

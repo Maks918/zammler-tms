@@ -8,6 +8,7 @@ import kz.tms.common.ApiError;
 import kz.tms.user.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -53,6 +54,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/courier/**").hasRole("COURIER")
                         .requestMatchers("/api/orders/**").hasAnyRole("CLIENT", "DISPATCHER")
                         .requestMatchers("/api/couriers", "/api/clients").hasRole("DISPATCHER")
+                        .requestMatchers("/api/**").authenticated()
+                        // The SPA itself (SpaConfig): pages and static files have no data
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/**").permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)

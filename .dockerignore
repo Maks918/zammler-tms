@@ -1,0 +1,11 @@
+# Only for the root Dockerfile: backend/ and frontend/ have their own
+.git
+.idea
+.claude
+docs
+**/node_modules
+**/dist
+**/target
+**/.env
+**/.env.*
+**/*.log

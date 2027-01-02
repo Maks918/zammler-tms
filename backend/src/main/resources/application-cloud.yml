@@ -1,0 +1,21 @@
+# Render (HTTPS in front of the app) + Neon. Run with SPRING_PROFILES_ACTIVE=cloud,demo
+server:
+  # Render passes the port in PORT
+  port: ${PORT:8081}
+  # Render terminates HTTPS and passes X-Forwarded-*
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+spring:
+  datasource:
+    # No defaults: without these variables the app must not start
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
